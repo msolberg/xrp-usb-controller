@@ -90,6 +90,23 @@ class XRPControllerTests(unittest.TestCase):
         self.assertTrue(left_pos == 0)
         right_pos = self.bot.get_right_encoder_position()
         self.assertTrue(right_pos == 0)
+
+    def test_motor(self):
+        for motor_id in (1, 2):
+            effort = self.bot.set_motor_effort(motor_id, 0)
+            self.assertTrue(effort.startswith(f"ACK:MOTOR,{motor_id},EFFORT"))
+            speed = self.bot.set_motor_speed(motor_id, 0)
+            self.assertTrue(speed.startswith(f"ACK:MOTOR,{motor_id},SPEED"))
+            stop = self.bot.stop_motor(motor_id)
+            self.assertTrue(stop.startswith(f"ACK:MOTOR,{motor_id},STOP"))
+            pos = self.bot.get_motor_position(motor_id)
+            self.assertTrue(isinstance(pos, float))
+            spd = self.bot.get_motor_speed(motor_id)
+            self.assertTrue(isinstance(spd, float))
+            reset = self.bot.reset_motor_position(motor_id)
+            self.assertTrue(reset.startswith(f"ACK:MOTOR,{motor_id},RESET_POS"))
+            self.assertEqual(self.bot.get_motor_position(motor_id), 0.0)
+
     
 
 

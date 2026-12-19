@@ -12,7 +12,7 @@ class XRPController:
     """Client interface for communicating with an XRP robot running usb_control.py."""
 
     # Required version of the software running on the control board
-    API_VERSION = Version("0.3.0")
+    API_VERSION = Version("0.4.0")
     
     def __init__(self, port: str = SERIAL_PORT, baudrate: int = BAUD_RATE, timeout: float = 3.0):
         self.ser = serial.Serial(port, baudrate, timeout=timeout)
@@ -199,6 +199,43 @@ class XRPController:
         """Reset the encoder position of both motors"""
         return self.send_command("DRIVE,RESET_POS")
     
+    # ---------------------------------------------------------
+    # Motors
+    # ---------------------------------------------------------
+    def _query_motor_float(self, motor_id: int, action: str) -> Optional[float]:
+        """Send a motor query command and parse its float response."""
+        resp = self.send_command(f"MOTOR,{motor_id},{action}")
+        if resp.startswith(f"ACK:MOTOR,{motor_id},"):
+            try:
+                return float(resp.split(",")[2])
+            except (IndexError, ValueError):
+                return None
+        return None
+
+    def set_motor_effort(self, motor_id: int, effort: float) -> str:
+        """Set motor (1-4) effort (-1.0 to 1.0)."""
+        return self.send_command(f"MOTOR,{motor_id},EFFORT,{effort}")
+
+    def set_motor_speed(self, motor_id: int, speed: float) -> str:
+        """Set motor (1-4) speed in RPM using closed-loop PID."""
+        return self.send_command(f"MOTOR,{motor_id},SPEED,{speed}")
+
+    def stop_motor(self, motor_id: int) -> str:
+        """Stop an individual motor (1-4)."""
+        return self.send_command(f"MOTOR,{motor_id},STOP")
+
+    def get_motor_position(self, motor_id: int) -> Optional[float]:
+        """Return the encoder position of motor (1-4) in revolutions."""
+        return self._query_motor_float(motor_id, "GET_POS")
+
+    def get_motor_speed(self, motor_id: int) -> Optional[float]:
+        """Return the current speed of motor (1-4) in RPM."""
+        return self._query_motor_float(motor_id, "GET_SPEED")
+
+    def reset_motor_position(self, motor_id: int) -> str:
+        """Reset the encoder position of motor (1-4)."""
+        return self.send_command(f"MOTOR,{motor_id},RESET_POS")
+
     # ---------------------------------------------------------
     # Drivetrain
     # ---------------------------------------------------------

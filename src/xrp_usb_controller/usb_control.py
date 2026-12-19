@@ -5,17 +5,19 @@ import uselect
 import asyncio
 import micropython
 import time
-from XRPLib.defaults import Board, drivetrain, imu
+from XRPLib.defaults import Board, drivetrain, imu, left_motor, right_motor
+from XRPLib.encoded_motor import EncodedMotor
 from XRPLib.rangefinder import Rangefinder
 from XRPLib.servo import Servo
 
-_VERSION = '0.3.0'
+_VERSION = '0.4.0'
 
 # Hardware initialization
 board = Board.get_default_board()
 servo_one = Servo.get_default_servo(1)
 servo_two = Servo.get_default_servo(2)
 rf = Rangefinder()
+_extra_motors = {}
 
 # Prevent incoming 0x03 (Ctrl+C) bytes from killing the event loop
 micropython.kbd_intr(-1)
@@ -230,6 +232,63 @@ def cmd_volt():
     """Return the battery voltage in volts"""
     return board.get_battery_voltage()
 
+def _get_motor(motor_id):
+    """Return the EncodedMotor instance for motor ID 1-4."""
+    mid = str(motor_id).strip()
+    if mid == "1":
+        return left_motor
+    if mid == "2":
+        return right_motor
+    if mid in ("3", "4"):
+        idx = int(mid)
+        if idx not in _extra_motors:
+            _extra_motors[idx] = EncodedMotor.get_default_encoded_motor(idx)
+        return _extra_motors[idx]
+    raise ValueError(f"Invalid motor ID: {motor_id}")
+
+@command("MOTOR")
+def cmd_motor(motor_id, action, *args):
+    """Control an individual motor (1-4):
+    MOTOR,<id>,STOP
+    MOTOR,<id>,EFFORT,<effort>
+    MOTOR,<id>,SPEED,<speed>
+    MOTOR,<id>,GET_POS
+    MOTOR,<id>,GET_SPEED
+    MOTOR,<id>,RESET_POS
+    """
+    m = _get_motor(motor_id)
+    mid = str(motor_id).strip()
+    action = action.upper()
+    if action == "STOP":
+        if args:
+            raise ValueError("STOP takes no extra arguments")
+        m.set_effort(0)
+    elif action == "EFFORT":
+        if len(args) != 1:
+            raise ValueError("EFFORT requires <effort>")
+        m.set_effort(float(args[0]))
+    elif action == "SPEED":
+        if len(args) != 1:
+            raise ValueError("SPEED requires <speed>")
+        m.set_speed(float(args[0]))
+    elif action == "GET_POS":
+        if args:
+            raise ValueError("GET_POS takes no extra arguments")
+        pos = m.get_position()
+        return f"{mid},{pos:.4f}"
+    elif action == "GET_SPEED":
+        if args:
+            raise ValueError("GET_SPEED takes no extra arguments")
+        spd = m.get_speed()
+        return f"{mid},{spd:.2f}"
+    elif action == "RESET_POS":
+        if args:
+            raise ValueError("RESET_POS takes no extra arguments")
+        m.reset_encoder_position()
+    else:
+        raise ValueError(f"Unknown motor action: {action}")
+    return f"{mid},{action}"
+
 @command("DRIVE")
 def cmd_drivetrain(action, *args):
     """Control drivetrain:
@@ -355,6 +414,8 @@ async def main():
         except asyncio.CancelledError:
             pass
         drivetrain.stop()
+        for motor in _extra_motors.values():
+            motor.set_effort(0)
         board.led_off()
         micropython.kbd_intr(3)  # Restore Ctrl+C handling in the REPL
 

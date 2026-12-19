@@ -49,6 +49,11 @@ with XRPController() as bot:
     # 4. Control LEDs or servos
     bot.set_rgb(0, 255, 0)
     bot.set_servo(1, 90.0)
+
+    # 5. Control individual motors directly (motors 1-4)
+    bot.set_motor_effort(3, 0.5)
+    pos = bot.get_motor_position(3)
+    bot.stop_motor(3)
 ```
 
 ---
